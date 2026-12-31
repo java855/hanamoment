@@ -397,7 +397,7 @@ const FREE_SHIP_OVER = 300;
 // ===== الأقسام (المجموعات) — حسب حساب المتجر الرسمي على سناب =====
 const GROUPS = [
  {id:"talal",   title:"🫙 منتجات أم طلال"},
- {id:"roses",   title:"🌹 ورود لحظات هناء"},
+ {id:"roses",  title:"🌹 ورود لحظة هناء"},
   {id:"coffee",  title:"☕ منتجات قهوة لحظة هناء"},
  {id:"bouquets",title:"💐 باقات وهدايا"},
 ];
@@ -494,8 +494,8 @@ function renderGrid(){
   g.innerHTML=back+groups.map(gr=>{
     const list=prods.filter(p=>p.grp===gr.id);
     if(!list.length)return"";
-    if(gr.id==="coffee"&&!curFilter){
-      return `<div style="max-width:1000px;margin:30px auto 0;padding:0 16px"><button onclick="goGroup('coffee')" style="width:100%;text-align:right;border:none;border-inline-start:5px solid var(--pink-2);background:linear-gradient(135deg,var(--plum),#4a1f35);color:#fff;padding:18px 16px;border-radius:14px;font-size:1.15rem;font-weight:800;cursor:pointer;box-shadow:0 6px 16px rgba(43,18,32,.25)">${esc(gr.title)}<span style="display:block;font-size:.78rem;color:#e8c7d8;font-weight:400;margin-top:4px">${list.length} منتج/منتجات — اضغط للدخول ☕</span></button></div>`;
+    if((gr.id==="coffee"||gr.id==="roses")&&!curFilter){
+      return `<div style="max-width:1000px;margin:30px auto 0;padding:0 16px"><button onclick="goGroup('${gr.id}')" style="width:100%;text-align:right;border:none;border-inline-start:5px solid var(--pink-2);background:linear-gradient(135deg,var(--plum),#4a1f35);color:#fff;padding:18px 16px;border-radius:14px;font-size:1.15rem;font-weight:800;cursor:pointer;box-shadow:0 6px 16px rgba(43,18,32,.25)">${esc(gr.title)}<span style="display:block;font-size:.78rem;color:#e8c7d8;font-weight:400;margin-top:4px">${list.length} منتج/منتجات — اضغط للدخول</span></button></div>`;
     }
     return `<h2 class="sec-h" onclick="goGroup('${gr.id}')">${esc(gr.title)}<span>${list.length} منتج/منتجات — اضغط لعرض الصفحة — الصور من حساب المتجر الرسمي على سناب</span></h2>
     <div class="grid">${list.map(p=>`
