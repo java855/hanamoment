@@ -337,10 +337,11 @@
         <div class="arow" style="grid-template-columns:2fr 1fr 1fr 1fr">
           <input id="npName" placeholder="اسم المنتج *">
           <input id="npPrice" type="number" min="0" step="0.5" placeholder="السعر ر.س *">
-          <select id="npCat"><option value="talal">منتجات أم طلال</option><option value="roses">ورود لحظات هناء</option><option value="bouquets" selected>باقات وهدايا</option></select>
+          <select id="npCat"><option value="general" selected>🎁 منتجات عامة</option><option value="talal">🫙 منتجات أم طلال</option><option value="roses">🌹 ورود لحظة هناء</option><option value="coffee">☕ منتجات قهوة لحظة هناء</option><option value="bouquets">💐 باقات وهدايا</option></select>
           <input id="npIcon" placeholder="إيموجي (🌹)">
         </div>
         <div class="field"><input id="npDesc" placeholder="وصف قصير (اختياري)"></div>
+        <div class="field"><input type="file" id="npImg" accept="image/*" onchange="npImgChange(this)"><div id="npImgPrev" style="margin-top:8px"></div></div>
         <button class="abtn" onclick="addProduct()">أضف المنتج ✅</button>
         <p class="admin-note">المنتجات المضافة تظهر في المتجر فوراً على هذا الجهاز. لمزامنتها لكل الزوار يلزم رفع الملف بعد التعديل أو ربطه بخدمة مزامنة لاحقاً.</p>
       </div>
@@ -400,6 +401,7 @@ const GROUPS = [
  {id:"roses",  title:"🌹 ورود لحظة هناء"},
   {id:"coffee",  title:"☕ منتجات قهوة لحظة هناء"},
  {id:"bouquets",title:"💐 باقات وهدايا"},
+ {id:"general", title:"🎁 منتجات عامة"},
 ];
 
 // ===== كتالوج المنتجات — منقوح من حساب المتجر الرسمي على سناب (2026-12-30) =====
@@ -460,7 +462,7 @@ function customProds(){return lsGet("hm_custom_prods",[]).filter(p=>p&&typeof p.
 function allProducts(){
   const ovr=priceOvr();
   const base=BASE_PRODUCTS.map(p=>({...p,price:(ovr["b"+p.id]!==undefined)?ovr["b"+p.id]:p.price}));
-  const custom=customProds().map((p,i)=>({id:"c"+i,grp:GROUPS.some(g=>g.id===p.grp)?p.grp:"bouquets",icon:p.icon||"🎁",img:p.img||"",name:p.name,desc:p.desc||"",price:p.price,sample:false,custom:true}));
+  const custom=customProds().map((p,i)=>({id:"c"+i,grp:GROUPS.some(g=>g.id===p.grp)?p.grp:"general",icon:p.icon||"🎁",img:p.img||"",name:p.name,desc:p.desc||"",price:p.price,sample:false,custom:true}));
   return base.concat(custom);
 }
 function byId(id){return allProducts().find(p=>String(p.id)===String(id))}
@@ -494,7 +496,7 @@ function renderGrid(){
   g.innerHTML=back+groups.map(gr=>{
     const list=prods.filter(p=>p.grp===gr.id);
     if(!list.length)return"";
-    if((gr.id==="coffee"||gr.id==="roses")&&!curFilter){
+    if((gr.id==="coffee"||gr.id==="roses"||gr.id==="general")&&!curFilter){
       return `<div style="max-width:1000px;margin:30px auto 0;padding:0 16px"><button onclick="goGroup('${gr.id}')" style="width:100%;text-align:right;border:none;border-inline-start:5px solid var(--pink-2);background:linear-gradient(135deg,var(--plum),#4a1f35);color:#fff;padding:18px 16px;border-radius:14px;font-size:1.15rem;font-weight:800;cursor:pointer;box-shadow:0 6px 16px rgba(43,18,32,.25)">${esc(gr.title)}<span style="display:block;font-size:.78rem;color:#e8c7d8;font-weight:400;margin-top:4px">${list.length} منتج/منتجات — اضغط للدخول</span></button></div>`;
     }
     return `<h2 class="sec-h" onclick="goGroup('${gr.id}')">${esc(gr.title)}<span>${list.length} منتج/منتجات — اضغط لعرض الصفحة — الصور من حساب المتجر الرسمي على سناب</span></h2>
@@ -658,14 +660,33 @@ function setAdminTab(t){
     document.getElementById("at-"+x).classList.toggle("on",x===t);
   });
 }
+let npImgData="";
+function npImgChange(inp){
+  const f=inp.files&&inp.files[0];if(!f){npImgData="";return}
+  const r=new FileReader();
+  r.onload=()=>{
+    const im=new Image();
+    im.onload=()=>{
+      const c=document.createElement("canvas");
+      const s=Math.min(1,640/Math.max(im.width,im.height));
+      c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+      npImgData=c.toDataURL("image/jpeg",0.72);
+      document.getElementById("npImgPrev").innerHTML=`<img src="${npImgData}" style="max-width:90px;border-radius:10px;display:block" alt="معاينة">`;
+    };
+    im.src=r.result;
+  };
+  r.readAsDataURL(f);
+}
 function addProduct(){
   const name=document.getElementById("npName").value.trim();
   const price=num(document.getElementById("npPrice").value,NaN);
   if(!name||!Number.isFinite(price)||price<0){toast("اكتب اسم المنتج وسعره");return}
   const list=lsGet("hm_custom_prods",[]);
-  list.push({name:name.slice(0,80),price,grp:document.getElementById("npCat").value,icon:document.getElementById("npIcon").value.trim()||"🎁",img:"",desc:document.getElementById("npDesc").value.trim().slice(0,140)});
+  list.push({name:name.slice(0,80),price,grp:document.getElementById("npCat").value,icon:document.getElementById("npIcon").value.trim()||"🎁",img:npImgData,desc:document.getElementById("npDesc").value.trim().slice(0,140)});
   localStorage.setItem("hm_custom_prods",JSON.stringify(list));
   document.getElementById("npName").value="";document.getElementById("npPrice").value="";document.getElementById("npDesc").value="";
+  npImgData="";document.getElementById("npImg").value="";document.getElementById("npImgPrev").innerHTML="";
   renderAdmin();toast("أضيف المنتج ✅");
 }
 function delProduct(id){
