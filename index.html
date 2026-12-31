@@ -341,6 +341,10 @@
           <input id="npIcon" placeholder="إيموجي (🌹)">
         </div>
         <div class="field"><input id="npNewGroup" placeholder="اسم القسم الجديد (مثلاً: عطور 🌸)" style="display:none"></div>
+        <div class="field" id="npDelBox" style="display:none">
+          <select id="npDelGroup"></select>
+          <button class="adel" style="width:100%;margin-top:8px" onclick="confirmDelGroup()">احذف القسم المختار 🗑</button>
+        </div>
         <div class="field"><input id="npDesc" placeholder="وصف قصير (اختياري)"></div>
         <div class="field"><input type="file" id="npImg" accept="image/*" onchange="npImgChange(this)"><div id="npImgPrev" style="margin-top:8px"></div></div>
         <button class="abtn" onclick="addProduct()">أضف المنتج ✅</button>
@@ -672,12 +676,21 @@ let npImgData="";
 function fillCats(){
   const s=document.getElementById("npCat");if(!s)return;
   const cur=s.value;
-  s.innerHTML=allGroups().map(g=>`<option value="${esc(g.id)}">${esc(g.title)}</option>`).join("")+`<option value="__new">➕ قسم جديد...</option>`;
+  s.innerHTML=allGroups().map(g=>`<option value="${esc(g.id)}">${esc(g.title)}</option>`).join("")+`<option value="__new">➕ قسم جديد...</option><option value="__del">🗑 حذف قسم...</option>`;
   if(Array.from(s.options).some(o=>o.value===cur))s.value=cur;
+  const d=document.getElementById("npDelGroup");
+  if(d)d.innerHTML=customGroups().map(g=>`<option value="${esc(g.id)}">${esc(g.title)}</option>`).join("")||`<option value="">ما فيك أقسام مضافة</option>`;
 }
 function npCatChange(){
   const s=document.getElementById("npCat");
   document.getElementById("npNewGroup").style.display=(s.value==="__new")?"block":"none";
+  document.getElementById("npDelBox").style.display=(s.value==="__del")?"block":"none";
+}
+function confirmDelGroup(){
+  const id=document.getElementById("npDelGroup").value;
+  if(!id){toast("ما فيك أقسام مضافة تحذفها");return}
+  delGroup(id);
+  document.getElementById("npCat").value="general";npCatChange();
 }
 function npImgChange(inp){
   const f=inp.files&&inp.files[0];if(!f){npImgData="";return}
@@ -718,6 +731,8 @@ function addProduct(){
 }
 function delProduct(id){
   if(String(id).startsWith("c")){
+    const p=byId(id);
+    if(p&&!confirm(`متأكد تحذف «${p.name}»؟`))return;
     const idx=+String(id).slice(1);
     const list=lsGet("hm_custom_prods",[]);
     list.splice(idx,1);
@@ -742,7 +757,9 @@ function setPrice(id,val){
   renderAdmin();toast("سعر محدث ✅");
 }
 function delGroup(id){
-  const gs=customGroups().filter(g=>g.id!==id);
+  const g=customGroups().find(x=>x.id===id);if(!g)return;
+  if(!confirm(`متأكد تحذف قسم «${g.title}»؟\nبيحذف من الواجهة ومنتجاته تنتقل تلقائياً لـ«منتجات عامة».`))return;
+  const gs=customGroups().filter(x=>x.id!==id);
   localStorage.setItem("hm_custom_groups",JSON.stringify(gs));
   if(curFilter===id)curFilter=null;
   renderAdmin();renderGrid();toast("حذف القسم 🗑");
