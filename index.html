@@ -337,9 +337,10 @@
         <div class="arow" style="grid-template-columns:2fr 1fr 1fr 1fr">
           <input id="npName" placeholder="اسم المنتج *">
           <input id="npPrice" type="number" min="0" step="0.5" placeholder="السعر ر.س *">
-          <select id="npCat"><option value="general" selected>🎁 منتجات عامة</option><option value="talal">🫙 منتجات أم طلال</option><option value="roses">🌹 ورود لحظة هناء</option><option value="coffee">☕ منتجات قهوة لحظة هناء</option><option value="bouquets">💐 باقات وهدايا</option></select>
+          <select id="npCat" onchange="npCatChange()"></select>
           <input id="npIcon" placeholder="إيموجي (🌹)">
         </div>
+        <div class="field"><input id="npNewGroup" placeholder="اسم القسم الجديد (مثلاً: عطور 🌸)" style="display:none"></div>
         <div class="field"><input id="npDesc" placeholder="وصف قصير (اختياري)"></div>
         <div class="field"><input type="file" id="npImg" accept="image/*" onchange="npImgChange(this)"><div id="npImgPrev" style="margin-top:8px"></div></div>
         <button class="abtn" onclick="addProduct()">أضف المنتج ✅</button>
@@ -403,6 +404,8 @@ const GROUPS = [
  {id:"bouquets",title:"💐 باقات وهدايا"},
  {id:"general", title:"🎁 منتجات عامة"},
 ];
+function customGroups(){return lsGet("hm_custom_groups",[]).filter(g=>g&&g.id&&g.title)}
+function allGroups(){return GROUPS.concat(customGroups().map(g=>({...g,custom:true})))}
 
 // ===== كتالوج المنتجات — منقوح من حساب المتجر الرسمي على سناب (2026-12-30) =====
 const BASE_PRODUCTS = [
@@ -462,11 +465,11 @@ function customProds(){return lsGet("hm_custom_prods",[]).filter(p=>p&&typeof p.
 function allProducts(){
   const ovr=priceOvr();
   const base=BASE_PRODUCTS.map(p=>({...p,price:(ovr["b"+p.id]!==undefined)?ovr["b"+p.id]:p.price}));
-  const custom=customProds().map((p,i)=>({id:"c"+i,grp:GROUPS.some(g=>g.id===p.grp)?p.grp:"general",icon:p.icon||"🎁",img:p.img||"",name:p.name,desc:p.desc||"",price:p.price,sample:false,custom:true}));
+  const custom=customProds().map((p,i)=>({id:"c"+i,grp:allGroups().some(g=>g.id===p.grp)?p.grp:"general",icon:p.icon||"🎁",img:p.img||"",name:p.name,desc:p.desc||"",price:p.price,sample:false,custom:true}));
   return base.concat(custom);
 }
 function byId(id){return allProducts().find(p=>String(p.id)===String(id))}
-function groupName(id){const g=GROUPS.find(x=>x.id===id);return g?g.title:id}
+function groupName(id){const g=allGroups().find(x=>x.id===id);return g?g.title:id}
 
 // ===== السلة =====
 function loadCart(){
@@ -490,13 +493,13 @@ function goGroup(id){curFilter=id;renderGrid();window.scrollTo({top:0,behavior:"
 function renderGrid(){
   const g=document.getElementById("grid");
   const prods=allProducts();
-  const groups=curFilter?GROUPS.filter(x=>x.id===curFilter):GROUPS;
+  const groups=curFilter?allGroups().filter(x=>x.id===curFilter):allGroups();
   let back="";
   if(curFilter){back=`<div style="max-width:1000px;margin:16px auto 0;padding:0 16px"><button onclick="goGroup(null)" style="border:none;background:var(--plum);color:#fff;padding:10px 18px;border-radius:12px;cursor:pointer;font-weight:700">→ العودة لكل المنتجات</button></div>`;}
   g.innerHTML=back+groups.map(gr=>{
     const list=prods.filter(p=>p.grp===gr.id);
     if(!list.length)return"";
-    if((gr.id==="coffee"||gr.id==="roses"||gr.id==="general")&&!curFilter){
+    if((gr.id==="coffee"||gr.id==="roses"||gr.id==="general"||gr.custom)&&!curFilter){
       return `<div style="max-width:1000px;margin:30px auto 0;padding:0 16px"><button onclick="goGroup('${gr.id}')" style="width:100%;text-align:right;border:none;border-inline-start:5px solid var(--pink-2);background:linear-gradient(135deg,var(--plum),#4a1f35);color:#fff;padding:18px 16px;border-radius:14px;font-size:1.15rem;font-weight:800;cursor:pointer;box-shadow:0 6px 16px rgba(43,18,32,.25)">${esc(gr.title)}<span style="display:block;font-size:.78rem;color:#e8c7d8;font-weight:400;margin-top:4px">${list.length} منتج/منتجات — اضغط للدخول</span></button></div>`;
     }
     return `<h2 class="sec-h" onclick="goGroup('${gr.id}')">${esc(gr.title)}<span>${list.length} منتج/منتجات — اضغط لعرض الصفحة — الصور من حساب المتجر الرسمي على سناب</span></h2>
@@ -661,6 +664,16 @@ function setAdminTab(t){
   });
 }
 let npImgData="";
+function fillCats(){
+  const s=document.getElementById("npCat");if(!s)return;
+  const cur=s.value;
+  s.innerHTML=allGroups().map(g=>`<option value="${esc(g.id)}">${esc(g.title)}</option>`).join("")+`<option value="__new">➕ قسم جديد...</option>`;
+  if(Array.from(s.options).some(o=>o.value===cur))s.value=cur;
+}
+function npCatChange(){
+  const s=document.getElementById("npCat");
+  document.getElementById("npNewGroup").style.display=(s.value==="__new")?"block":"none";
+}
 function npImgChange(inp){
   const f=inp.files&&inp.files[0];if(!f){npImgData="";return}
   const r=new FileReader();
@@ -683,9 +696,18 @@ function addProduct(){
   const price=num(document.getElementById("npPrice").value,NaN);
   if(!name||!Number.isFinite(price)||price<0){toast("اكتب اسم المنتج وسعره");return}
   const list=lsGet("hm_custom_prods",[]);
-  list.push({name:name.slice(0,80),price,grp:document.getElementById("npCat").value,icon:document.getElementById("npIcon").value.trim()||"🎁",img:npImgData,desc:document.getElementById("npDesc").value.trim().slice(0,140)});
+  let grp=document.getElementById("npCat").value;
+  if(grp==="__new"){
+    const t=document.getElementById("npNewGroup").value.trim();
+    if(!t){toast("اكتب اسم القسم الجديد");return}
+    const g={id:"cg"+Date.now(),title:t.slice(0,40)};
+    const gs=lsGet("hm_custom_groups",[]);gs.push(g);localStorage.setItem("hm_custom_groups",JSON.stringify(gs));
+    grp=g.id;
+  }
+  list.push({name:name.slice(0,80),price,grp,icon:document.getElementById("npIcon").value.trim()||"🎁",img:npImgData,desc:document.getElementById("npDesc").value.trim().slice(0,140)});
   localStorage.setItem("hm_custom_prods",JSON.stringify(list));
   document.getElementById("npName").value="";document.getElementById("npPrice").value="";document.getElementById("npDesc").value="";
+  document.getElementById("npNewGroup").value="";document.getElementById("npNewGroup").style.display="none";
   npImgData="";document.getElementById("npImg").value="";document.getElementById("npImgPrev").innerHTML="";
   renderAdmin();toast("أضيف المنتج ✅");
 }
@@ -715,6 +737,7 @@ function setPrice(id,val){
   renderAdmin();toast("سعر محدث ✅");
 }
 function renderAdmin(){
+  fillCats();
   // المنتجات
   document.getElementById("adminProdList").innerHTML=allProducts().map(p=>`
     <div class="row">
