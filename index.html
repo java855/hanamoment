@@ -340,11 +340,6 @@
           <input id="npIcon" placeholder="إيموجي (🌹)">
         </div>
         <div class="field"><select id="npCat" onchange="npCatChange()"></select></div>
-        <div class="field"><input id="npNewGroup" placeholder="اسم القسم الجديد (مثلاً: عطور 🌸)" style="display:none"></div>
-        <div class="field" id="npDelBox" style="display:none">
-          <select id="npDelGroup"></select>
-          <button class="adel" style="width:100%;margin-top:8px" onclick="confirmDelGroup()">احذف القسم المختار 🗑</button>
-        </div>
         <div class="field"><input id="npDesc" placeholder="وصف قصير (اختياري)"></div>
         <div class="field"><input type="file" id="npImg" accept="image/*" onchange="npImgChange(this)"><div id="npImgPrev" style="margin-top:8px"></div></div>
         <button class="abtn" onclick="addProduct()">أضف المنتج ✅</button>
@@ -354,11 +349,6 @@
           <select id="npDelProd"></select>
           <button class="adel" style="width:100%;margin-top:8px" onclick="confirmDelProd()">احذف المنتج المختار 🗑</button>
         </div>
-      </div>
-      <div class="ablock">
-        <h4>الأقسام المضافة — حذف قسم</h4>
-        <div class="alist" id="adminGroupsList"></div>
-        <p class="admin-note">حذف القسم يحذفه من الواجهة؛ منتجاته تنتقل تلقائياً إلى «منتجات عامة» وما تنحذف.</p>
       </div>
       <div class="ablock">
         <h4>كل المنتجات — عدّل الأسعار أو احذف</h4>
@@ -681,22 +671,11 @@ let npImgData="";
 function fillCats(){
   const s=document.getElementById("npCat");if(!s)return;
   const cur=s.value;
-  s.innerHTML=allGroups().map(g=>`<option value="${esc(g.id)}">${esc(g.title)}</option>`).join("")+`<option value="__new">➕ قسم جديد...</option><option value="__del">🗑 حذف قسم...</option>`;
+  s.innerHTML=allGroups().map(g=>`<option value="${esc(g.id)}">${esc(g.title)}</option>`).join("");
   if(Array.from(s.options).some(o=>o.value===cur))s.value=cur;
-  const d=document.getElementById("npDelGroup");
-  if(d)d.innerHTML=customGroups().map(g=>`<option value="${esc(g.id)}">${esc(g.title)}</option>`).join("")||`<option value="">ما فيك أقسام مضافة</option>`;
 }
-function npCatChange(){
-  const s=document.getElementById("npCat");
-  document.getElementById("npNewGroup").style.display=(s.value==="__new")?"block":"none";
-  document.getElementById("npDelBox").style.display=(s.value==="__del")?"block":"none";
-}
-function confirmDelGroup(){
-  const id=document.getElementById("npDelGroup").value;
-  if(!id){toast("ما فيك أقسام مضافة تحذفها");return}
-  delGroup(id);
-  document.getElementById("npCat").value="general";npCatChange();
-}
+function npCatChange(){}
+function confirmDelGroup(){}
 function fillDelProds(){
   const s=document.getElementById("npDelProd");if(!s)return;
   const cur=s.value;
@@ -734,17 +713,9 @@ function addProduct(){
   if(!name||!Number.isFinite(price)||price<0){toast("اكتب اسم المنتج وسعره");return}
   const list=lsGet("hm_custom_prods",[]);
   let grp=document.getElementById("npCat").value;
-  if(grp==="__new"){
-    const t=document.getElementById("npNewGroup").value.trim();
-    if(!t){toast("اكتب اسم القسم الجديد");return}
-    const g={id:"cg"+Date.now(),title:t.slice(0,40)};
-    const gs=lsGet("hm_custom_groups",[]);gs.push(g);localStorage.setItem("hm_custom_groups",JSON.stringify(gs));
-    grp=g.id;
-  }
   list.push({name:name.slice(0,80),price,grp,icon:document.getElementById("npIcon").value.trim()||"🎁",img:npImgData,desc:document.getElementById("npDesc").value.trim().slice(0,140)});
   localStorage.setItem("hm_custom_prods",JSON.stringify(list));
   document.getElementById("npName").value="";document.getElementById("npPrice").value="";document.getElementById("npDesc").value="";
-  document.getElementById("npNewGroup").value="";document.getElementById("npNewGroup").style.display="none";
   npImgData="";document.getElementById("npImg").value="";document.getElementById("npImgPrev").innerHTML="";
   renderAdmin();toast("أضيف المنتج ✅");
 }
@@ -775,24 +746,10 @@ function setPrice(id,val){
   }
   renderAdmin();toast("سعر محدث ✅");
 }
-function delGroup(id){
-  const g=customGroups().find(x=>x.id===id);if(!g)return;
-  if(!confirm(`متأكد تحذف قسم «${g.title}»؟\nبيحذف من الواجهة ومنتجاته تنتقل تلقائياً لـ«منتجات عامة».`))return;
-  const gs=customGroups().filter(x=>x.id!==id);
-  localStorage.setItem("hm_custom_groups",JSON.stringify(gs));
-  if(curFilter===id)curFilter=null;
-  renderAdmin();renderGrid();toast("حذف القسم 🗑");
-}
+function delGroup(id){}
 function renderAdmin(){
   fillCats();
   fillDelProds();
-  document.getElementById("adminGroupsList").innerHTML=customGroups().map(g=>`
-    <div class="row">
-      <b>${esc(g.title)}</b>
-      <span style="font-size:.75rem;color:var(--muted)">قسم مضاف</span>
-      <span></span>
-      <button class="adel" onclick="delGroup('${esc(g.id)}')">حذف القسم 🗑</button>
-    </div>`).join("")||`<p class="admin-note">ما فيك أقسام مضافة — تنشئ قسم جديد من خيار «➕ قسم جديد» فوق.</p>`;
   // المنتجات
   document.getElementById("adminProdList").innerHTML=allProducts().map(p=>`
     <div class="row">
