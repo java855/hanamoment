@@ -777,6 +777,7 @@ function delGroup(id){}
 function renderAdmin(){
   fillCats();
   fillDelProds();
+  renderGrid();
   const hid=hiddenGroups();
   document.getElementById("hiddenBlock").style.display=hid.length?"block":"none";
   document.getElementById("hiddenList").innerHTML=hid.map(id=>{const g=GROUPS.find(x=>x.id===id);return g?`
