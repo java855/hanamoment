@@ -339,7 +339,10 @@
           <input id="npPrice" type="number" min="0" step="0.5" placeholder="السعر ر.س *">
           <input id="npIcon" placeholder="إيموجي (🌹)">
         </div>
-        <div class="field"><select id="npCat" onchange="npCatChange()"></select></div>
+        <div class="field" style="position:relative">
+          <button type="button" id="npCatBtn" onclick="npCatToggle()" style="width:100%;text-align:right;background:#1b1b1f;border:1px solid #333;color:#eee;border-radius:10px;padding:10px"></button>
+          <div id="npCatList" style="display:none;max-height:280px;overflow:auto;background:#141416;border:1px solid #333;border-radius:10px;margin-top:6px"></div>
+        </div>
         <div class="field"><input id="npDesc" placeholder="وصف قصير (اختياري)"></div>
         <div class="field"><input type="file" id="npImg" accept="image/*" onchange="npImgChange(this)"><div id="npImgPrev" style="margin-top:8px"></div></div>
         <button class="abtn" onclick="addProduct()">أضف المنتج ✅</button>
@@ -348,6 +351,10 @@
         <div class="field">
           <select id="npDelProd"></select>
           <button class="adel" style="width:100%;margin-top:8px" onclick="confirmDelProd()">احذف المنتج المختار 🗑</button>
+        </div>
+        <div id="hiddenBlock" style="display:none;margin-top:14px">
+          <h4>الأقسام المخفية — إظهار</h4>
+          <div class="alist" id="hiddenList"></div>
         </div>
       </div>
       <div class="ablock">
@@ -409,7 +416,8 @@ const GROUPS = [
  {id:"general", title:"🎁 منتجات عامة"},
 ];
 function customGroups(){return lsGet("hm_custom_groups",[]).filter(g=>g&&g.id&&g.title)}
-function allGroups(){return GROUPS.concat(customGroups().map(g=>({...g,custom:true})))}
+function hiddenGroups(){return lsGet("hm_hidden_groups",[])}
+function allGroups(){return GROUPS.filter(g=>!hiddenGroups().includes(g.id)).concat(customGroups().map(g=>({...g,custom:true})))}
 
 // ===== كتالوج المنتجات — منقوح من حساب المتجر الرسمي على سناب (2026-12-30) =====
 const BASE_PRODUCTS = [
@@ -468,7 +476,8 @@ function priceOvr(){return lsGet("hm_price_ovr",{})}
 function customProds(){return lsGet("hm_custom_prods",[]).filter(p=>p&&typeof p.name==="string"&&Number.isFinite(p.price))}
 function allProducts(){
   const ovr=priceOvr();
-  const base=BASE_PRODUCTS.map(p=>({...p,price:(ovr["b"+p.id]!==undefined)?ovr["b"+p.id]:p.price}));
+  const hid=hiddenGroups();
+  const base=BASE_PRODUCTS.filter(p=>!hid.includes(p.grp)).map(p=>({...p,price:(ovr["b"+p.id]!==undefined)?ovr["b"+p.id]:p.price}));
   const custom=customProds().map((p,i)=>({id:"c"+i,grp:allGroups().some(g=>g.id===p.grp)?p.grp:"general",icon:p.icon||"🎁",img:p.img||"",name:p.name,desc:p.desc||"",price:p.price,sample:false,custom:true}));
   return base.concat(custom);
 }
@@ -668,13 +677,31 @@ function setAdminTab(t){
   });
 }
 let npImgData="";
+let npCatVal="";
 function fillCats(){
-  const s=document.getElementById("npCat");if(!s)return;
-  const cur=s.value;
-  s.innerHTML=allGroups().map(g=>`<option value="${esc(g.id)}">${esc(g.title)}</option>`).join("");
-  if(Array.from(s.options).some(o=>o.value===cur))s.value=cur;
+  const list=document.getElementById("npCatList");if(!list)return;
+  const gs=allGroups();
+  if(!gs.some(g=>g.id===npCatVal))npCatVal=gs[0]?gs[0].id:"";
+  const curG=gs.find(g=>g.id===npCatVal);
+  document.getElementById("npCatBtn").textContent=curG?curG.title:"اختر القسم";
+  list.innerHTML=gs.map(g=>`
+    <div style="display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid #222">
+      <span style="flex:1;cursor:pointer" onclick="npCatSelect('${esc(g.id)}')">${esc(g.title)}</span>
+      <button class="adel" onclick="askDelOption('${esc(g.id)}')">🗑</button>
+    </div>`).join("");
 }
-function npCatChange(){}
+function npCatToggle(){const l=document.getElementById("npCatList");l.style.display=(l.style.display==="none")?"block":"none"}
+function npCatSelect(id){npCatVal=id;fillCats();document.getElementById("npCatList").style.display="none"}
+function askDelOption(id){
+  const g=allGroups().find(x=>x.id===id);if(!g)return;
+  const msg=g.custom?`هل تريد حذف «${g.title}»؟\nبينحذف القسم ومنتجاته تنتقل لـ«منتجات عامة».`:`هل تريد حذف «${g.title}»؟\nبيخفي القسم ومنتجاته من المتجر، وتقدر ترجعهم من «الأقسام المخفية».`;
+  if(!confirm(msg))return;
+  if(g.custom){localStorage.setItem("hm_custom_groups",JSON.stringify(customGroups().filter(x=>x.id!==id)))}
+  else{const h=hiddenGroups();h.push(id);localStorage.setItem("hm_hidden_groups",JSON.stringify(h))}
+  if(npCatVal===id)npCatVal="";
+  fillCats();renderGrid();renderAdmin();toast("حذف الاختيار 🗑");
+}
+function unhideGroup(id){localStorage.setItem("hm_hidden_groups",JSON.stringify(hiddenGroups().filter(x=>x!==id)));fillCats();renderGrid();renderAdmin();toast("ظهر القسم ✅")}
 function confirmDelGroup(){}
 function fillDelProds(){
   const s=document.getElementById("npDelProd");if(!s)return;
@@ -712,7 +739,7 @@ function addProduct(){
   const price=num(document.getElementById("npPrice").value,NaN);
   if(!name||!Number.isFinite(price)||price<0){toast("اكتب اسم المنتج وسعره");return}
   const list=lsGet("hm_custom_prods",[]);
-  let grp=document.getElementById("npCat").value;
+  let grp=npCatVal||"general";
   list.push({name:name.slice(0,80),price,grp,icon:document.getElementById("npIcon").value.trim()||"🎁",img:npImgData,desc:document.getElementById("npDesc").value.trim().slice(0,140)});
   localStorage.setItem("hm_custom_prods",JSON.stringify(list));
   document.getElementById("npName").value="";document.getElementById("npPrice").value="";document.getElementById("npDesc").value="";
@@ -750,6 +777,10 @@ function delGroup(id){}
 function renderAdmin(){
   fillCats();
   fillDelProds();
+  const hid=hiddenGroups();
+  document.getElementById("hiddenBlock").style.display=hid.length?"block":"none";
+  document.getElementById("hiddenList").innerHTML=hid.map(id=>{const g=GROUPS.find(x=>x.id===id);return g?`
+    <div class="row"><b>${esc(g.title)}</b><button class="abtn" style="width:auto;margin:0" onclick="unhideGroup('${esc(id)}')">إظهار</button></div>`:""}).join("");
   // المنتجات
   document.getElementById("adminProdList").innerHTML=allProducts().map(p=>`
     <div class="row">
