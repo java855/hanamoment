@@ -347,6 +347,11 @@
         <p class="admin-note">المنتجات المضافة تظهر في المتجر فوراً على هذا الجهاز. لمزامنتها لكل الزوار يلزم رفع الملف بعد التعديل أو ربطه بخدمة مزامنة لاحقاً.</p>
       </div>
       <div class="ablock">
+        <h4>الأقسام المضافة — حذف قسم</h4>
+        <div class="alist" id="adminGroupsList"></div>
+        <p class="admin-note">حذف القسم يحذفه من الواجهة؛ منتجاته تنتقل تلقائياً إلى «منتجات عامة» وما تنحذف.</p>
+      </div>
+      <div class="ablock">
         <h4>كل المنتجات — عدّل الأسعار أو احذف</h4>
         <div class="alist" id="adminProdList"></div>
         <p class="admin-note">سعر «أم طلال» 20 ر.س مأخوذ من منشور المتجر الرسمي. أسعار الورود تقديرية حتى تعتمدها من هنا.</p>
@@ -736,8 +741,21 @@ function setPrice(id,val){
   }
   renderAdmin();toast("سعر محدث ✅");
 }
+function delGroup(id){
+  const gs=customGroups().filter(g=>g.id!==id);
+  localStorage.setItem("hm_custom_groups",JSON.stringify(gs));
+  if(curFilter===id)curFilter=null;
+  renderAdmin();renderGrid();toast("حذف القسم 🗑");
+}
 function renderAdmin(){
   fillCats();
+  document.getElementById("adminGroupsList").innerHTML=customGroups().map(g=>`
+    <div class="row">
+      <b>${esc(g.title)}</b>
+      <span style="font-size:.75rem;color:var(--muted)">قسم مضاف</span>
+      <span></span>
+      <button class="adel" onclick="delGroup('${esc(g.id)}')">حذف القسم 🗑</button>
+    </div>`).join("")||`<p class="admin-note">ما فيك أقسام مضافة — تنشئ قسم جديد من خيار «➕ قسم جديد» فوق.</p>`;
   // المنتجات
   document.getElementById("adminProdList").innerHTML=allProducts().map(p=>`
     <div class="row">
